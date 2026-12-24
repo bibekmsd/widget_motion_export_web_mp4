@@ -243,9 +243,10 @@ packages:
   widget_motion_export:
     dependency: "direct main"
     description:
-      path: "../../widget_motion_export"
-      relative: true
-    source: path
+      name: widget_motion_export
+      sha256: "75f050a4d26f4d6cf6615c5c50bf78b95b8eb15fc3e6609409733eadaef18cf4"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   widget_motion_export_web_mp4:
     dependency: "direct main"
