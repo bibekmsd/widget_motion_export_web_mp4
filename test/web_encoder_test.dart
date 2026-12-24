@@ -52,92 +52,7 @@ List<int> centre(web.HTMLVideoElement video) {
 void main() {
   test(
     'encodes an MP4 that the browser plays',
-    () async {
-      if (!WebMp4VideoEncoder.isSupported ||
-          !await WebMp4VideoEncoder.canEncode(width: 96, height: 64)) {
-        markTestSkipped('No WebCodecs H.264 encoder in this browser.');
-        return;
-      }
-      // Odd on purpose: padded to 96 x 64. Red for 0.5 s, then blue.
-      const w = 95, h = 63;
-      final frames = [
-        MotionFrame(
-          rgba: solid(w, h, 230, 20, 20),
-          width: w,
-          height: h,
-          timestamp: Duration.zero,
-          duration: const Duration(milliseconds: 500),
-        ),
-        MotionFrame(
-          rgba: solid(w, h, 20, 20, 230),
-          width: w,
-          height: h,
-          timestamp: const Duration(milliseconds: 500),
-          duration: const Duration(milliseconds: 500),
-        ),
-      ];
-      final encoded = <int>[];
-      final encoder = WebMp4VideoEncoder(
-        keyFrameInterval: const Duration(milliseconds: 500),
-        onFrameEncoded: (n, total) => encoded.add(n),
-      );
-      final result = await const MotionExporter().exportVideo(
-        MotionSource.frames(frames),
-        encoder: encoder,
-        config: const MotionExportConfig(
-          fps: 30,
-          duration: Duration(seconds: 1),
-        ),
-      );
-      expect(result.mimeType, 'video/mp4');
-      expect((encoder.encodedWidth, encoder.encodedHeight), (96, 64));
-      expect(encoder.codecUsed, startsWith('avc1.'));
-      expect(encoded.last, 30);
-
-      final boxes = readBoxes(result.bytes);
-      expect(boxes.map((b) => b.type), ['ftyp', 'moov', 'mdat']);
-      final table = stbl(boxes);
-      expect(table['stsz'].sampleSizes, hasLength(30));
-      expect(table['stss'].entries, [1, 16]);
-
-      final url = web.URL.createObjectURL(
-        web.Blob(
-          [result.bytes.toJS].toJS,
-          web.BlobPropertyBag(type: 'video/mp4'),
-        ),
-      );
-      final video = web.HTMLVideoElement()
-        ..muted = true
-        ..preload = 'auto';
-      try {
-        final loaded = next(video, 'loadeddata');
-        video.src = url;
-        await loaded;
-        expect((video.videoWidth, video.videoHeight), (96, 64));
-        expect(video.duration, closeTo(1.0, 0.05));
-
-        Future<List<int>> at(double seconds) async {
-          final seeked = next(video, 'seeked');
-          video.currentTime = seconds;
-          await seeked;
-          return centre(video);
-        }
-
-        final red = await at(0.2);
-        final blue = await at(0.8);
-        // ignore: avoid_print
-        print(
-          '${encoder.codecUsed}: ${result.bytes.length} bytes, '
-          'red $red, blue $blue',
-        );
-        expect(red[0], greaterThan(180), reason: 'red at 0.2 s: $red');
-        expect(red[2], lessThan(80), reason: 'red at 0.2 s: $red');
-        expect(blue[2], greaterThan(180), reason: 'blue at 0.8 s: $blue');
-        expect(blue[0], lessThan(80), reason: 'blue at 0.8 s: $blue');
-      } finally {
-        web.URL.revokeObjectURL(url);
-      }
-    },
+    _encodesAndPlays,
     timeout: const Timeout(Duration(seconds: 60)),
   );
 
@@ -174,4 +89,86 @@ void main() {
     );
     await encoder.cancel();
   });
+}
+
+/// Encodes red then blue, plays the MP4 in a <video>, checks the pixels.
+Future<void> _encodesAndPlays() async {
+  if (!WebMp4VideoEncoder.isSupported ||
+      !await WebMp4VideoEncoder.canEncode(width: 96, height: 64)) {
+    markTestSkipped('No WebCodecs H.264 encoder in this browser.');
+    return;
+  }
+  // Odd on purpose: padded to 96 x 64. Red for 0.5 s, then blue.
+  const w = 95, h = 63;
+  final frames = [
+    MotionFrame(
+      rgba: solid(w, h, 230, 20, 20),
+      width: w,
+      height: h,
+      timestamp: Duration.zero,
+      duration: const Duration(milliseconds: 500),
+    ),
+    MotionFrame(
+      rgba: solid(w, h, 20, 20, 230),
+      width: w,
+      height: h,
+      timestamp: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 500),
+    ),
+  ];
+  final encoded = <int>[];
+  final encoder = WebMp4VideoEncoder(
+    keyFrameInterval: const Duration(milliseconds: 500),
+    onFrameEncoded: (n, total) => encoded.add(n),
+  );
+  final result = await const MotionExporter().exportVideo(
+    MotionSource.frames(frames),
+    encoder: encoder,
+    config: const MotionExportConfig(fps: 30, duration: Duration(seconds: 1)),
+  );
+  expect(result.mimeType, 'video/mp4');
+  expect((encoder.encodedWidth, encoder.encodedHeight), (96, 64));
+  expect(encoder.codecUsed, startsWith('avc1.'));
+  expect(encoded.last, 30);
+
+  final boxes = readBoxes(result.bytes);
+  expect(boxes.map((b) => b.type), ['ftyp', 'moov', 'mdat']);
+  final table = stbl(boxes);
+  expect(table['stsz'].sampleSizes, hasLength(30));
+  expect(table['stss'].entries, [1, 16]);
+
+  final url = web.URL.createObjectURL(
+    web.Blob([result.bytes.toJS].toJS, web.BlobPropertyBag(type: 'video/mp4')),
+  );
+  final video = web.HTMLVideoElement()
+    ..muted = true
+    ..preload = 'auto';
+  try {
+    final loaded = next(video, 'loadeddata');
+    video.src = url;
+    await loaded;
+    expect((video.videoWidth, video.videoHeight), (96, 64));
+    expect(video.duration, closeTo(1.0, 0.05));
+
+    Future<List<int>> at(double seconds) async {
+      final seeked = next(video, 'seeked');
+      video.currentTime = seconds;
+      await seeked;
+      return centre(video);
+    }
+
+    final red = await at(0.2);
+    final blue = await at(0.8);
+    // ignore: avoid_print
+    print(
+      '${encoder.codecUsed}: ${result.bytes.length} bytes, '
+      'red $red, blue $blue',
+    );
+    expect(red[0], greaterThan(180), reason: 'red at 0.2 s: $red');
+    expect(red[2], lessThan(80), reason: 'red at 0.2 s: $red');
+    expect(blue[2], greaterThan(180), reason: 'blue at 0.8 s: $blue');
+    expect(blue[0], lessThan(80), reason: 'blue at 0.8 s: $blue');
+  } finally {
+    web.URL.revokeObjectURL(url);
+  }
 }
