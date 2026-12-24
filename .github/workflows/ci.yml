@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: ['3.32.0', stable]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ matrix.flutter != 'stable' && matrix.flutter || '' }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test example/lib
+        if: matrix.flutter == 'stable'
+      - run: flutter analyze --fatal-infos --fatal-warnings lib
+      - run: flutter analyze --fatal-warnings lib test
+      - run: flutter test
+      # Encodes a real MP4 with WebCodecs and plays it in a <video>.
+      - run: flutter test --platform chrome
+      - run: flutter test --platform chrome --wasm
+      - name: Downgrade
+        if: matrix.flutter == '3.32.0'
+        run: |
+          flutter pub downgrade
+          flutter analyze --fatal-warnings lib
+          flutter test
+      - name: Example
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-warnings
+          flutter build web --wasm
+      - name: Publish dry run
+        if: matrix.flutter == 'stable'
+        run: |
+          git checkout -- .
+          flutter pub publish --dry-run

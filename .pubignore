@@ -1,0 +1,11 @@
+# Replaces .gitignore for publishing, so it repeats what matters.
+/pubspec.lock
+.dart_tool/
+build/
+.idea/
+.vscode/
+*.iml
+pubspec_overrides.yaml
+.DS_Store
+.flutter-plugins
+.flutter-plugins-dependencies
