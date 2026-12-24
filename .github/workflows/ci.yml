@@ -27,8 +27,13 @@ jobs:
       - run: flutter analyze --no-fatal-infos --fatal-warnings lib test
       - run: flutter test
       # Encodes a real MP4 with WebCodecs and plays it in a <video>.
+      # Only on stable: Flutter 3.32's browser test runner exits 1 with no
+      # failing test on the Linux runners' current Chrome, though the same
+      # tests pass on 3.32 elsewhere.
       - run: flutter test --platform chrome
+        if: matrix.flutter == 'stable'
       - run: flutter test --platform chrome --wasm
+        if: matrix.flutter == 'stable'
       - name: Downgrade
         if: matrix.flutter == '3.32.0'
         run: |
